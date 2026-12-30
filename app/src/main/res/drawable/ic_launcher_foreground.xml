@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Velocímetro de 240° centrado en (54,57), radio 28: dentro de la zona segura de 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Pista -->
+    <path android:pathData="M29.75,71 A28,28 0 1,1 78.25,71"
+        android:strokeColor="#33E6EAF2" android:strokeWidth="7"
+        android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Brillo difuso bajo el arco -->
+    <path android:pathData="M29.75,71 A28,28 0 1,1 80.31,47.42"
+        android:strokeColor="#3322D3EE" android:strokeWidth="12"
+        android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Arco de velocidad con degradado cian → violeta -->
+    <path android:pathData="M29.75,71 A28,28 0 1,1 80.31,47.42"
+        android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear"
+                android:startX="29" android:startY="71" android:endX="82" android:endY="42">
+                <item android:offset="0" android:color="#FF22D3EE" />
+                <item android:offset="0.5" android:color="#FF60A5FA" />
+                <item android:offset="1" android:color="#FFA78BFA" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Marcas de escala -->
+    <path android:pathData="M36.68,67L34.08,68.5 M36.68,47L34.08,45.5 M54,37L54,34 M71.32,47L73.92,45.5 M71.32,67L73.92,68.5"
+        android:strokeColor="#99C9D1E3" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Aguja -->
+    <path android:pathData="M54,57 L73.73,49.82"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="3.8"
+        android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Eje -->
+    <path android:pathData="M49,57a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M51.8,57a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0z" android:fillColor="#FF0B0F1A" />
+    <!-- Destello en la punta del arco -->
+    <path android:pathData="M75.31,47.42a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" android:fillColor="#40C4B5FD" />
+    <path android:pathData="M78.11,47.42a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0z" android:fillColor="#FFFFFFFF" />
+</vector>
