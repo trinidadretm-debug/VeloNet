@@ -87,6 +87,8 @@ data class MonitorUiState(
     val outages: List<OutagePeriod> = emptyList(),
     val slowTests: List<SpeedTestResult> = emptyList(),
     val lastAuto: SpeedTestResult? = null,
+    /** Bytes que gastaron las pruebas automáticas de los últimos 7 días. */
+    val bytesLastWeek: Long = 0,
     val starlink: StarlinkStatus? = null,
 )
 
@@ -117,6 +119,7 @@ class MonitorViewModel @Inject constructor(
             ),
             slowTests = auto.filter { it.status == TestStatus.OK && it.downloadMbps < settings.alertThresholdMbps }.take(5),
             lastAuto = auto.firstOrNull(),
+            bytesLastWeek = auto.sumOf { it.bytesUsed },
             starlink = dish,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonitorUiState())
@@ -201,9 +204,13 @@ fun MonitorScreen(onOpenStarlink: () -> Unit = {}, viewModel: MonitorViewModel =
             )
             TextButton(onClick = { editThreshold = true }) { Text("Cambiar umbral (${s.alertThresholdMbps} Mbps)", color = c.cyan) }
             Text(
-                "Modo ligero: 6 s por fase y máximo ≈ 50 MB por prueba.",
+                "Modo ligero: máximo ≈ 50 MB por prueba, es decir, hasta ${Fmt.megabytes(SpeedStats.monitorMonthlyMaxBytes(s.monitorIntervalMinutes))} " +
+                    "al mes con esta frecuencia. Gastado en los últimos 7 días: ${Fmt.megabytes(state.bytesLastWeek)}.",
                 style = VeloType.caption, color = c.textMuted,
             )
+            if (!s.monitorWifiOnly) {
+                Text("También puede gastar tus datos móviles.", style = VeloType.caption, color = c.yellow)
+            }
         }
 
         VeloCard(Modifier.fillMaxWidth()) {

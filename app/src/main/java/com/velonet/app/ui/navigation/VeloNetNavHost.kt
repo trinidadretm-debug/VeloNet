@@ -15,12 +15,14 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -30,9 +32,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.velonet.app.R
+import com.velonet.app.ui.compare.CompareScreen
 import com.velonet.app.ui.detail.DetailScreen
 import com.velonet.app.ui.history.HistoryScreen
 import com.velonet.app.ui.monitor.MonitorScreen
+import com.velonet.app.ui.quick.StartTestRequest
 import com.velonet.app.ui.settings.SettingsScreen
 import com.velonet.app.ui.starlink.StarlinkScreen
 import com.velonet.app.ui.test.TestScreen
@@ -61,7 +65,7 @@ fun VeloNetNavHost() {
                 NavigationBar(containerColor = c.navBackground, tonalElevation = 0.dp) {
                     Tab.entries.forEach { tab ->
                         val selected = destination?.hierarchy?.any { it.route == tab.route } == true ||
-                            (tab == Tab.HISTORY && destination?.route?.startsWith("detail") == true) ||
+                            (tab == Tab.HISTORY && (destination?.route?.startsWith("detail") == true || destination?.route == "compare")) ||
                             (tab == Tab.MONITOR && destination?.route == "starlink")
                         NavigationBarItem(
                             selected = selected,
@@ -93,13 +97,20 @@ fun VeloNetNavHost() {
             exitTransition = { fadeOut() },
         ) {
             composable(Tab.TEST.route) { TestScreen() }
-            composable(Tab.HISTORY.route) { HistoryScreen(onOpenDetail = { id -> nav.navigate("detail/$id") }) }
+            composable(Tab.HISTORY.route) { HistoryScreen(onOpenDetail = { id -> nav.navigate("detail/$id") }, onOpenCompare = { nav.navigate("compare") }) }
             composable(Tab.MONITOR.route) { MonitorScreen(onOpenStarlink = { nav.navigate("starlink") }) }
+            composable("compare") { CompareScreen(onBack = { nav.popBackStack() }) }
             composable("starlink") { StarlinkScreen(onBack = { nav.popBackStack() }) }
             composable(Tab.SETTINGS.route) { SettingsScreen() }
             composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 DetailScreen(onBack = { nav.popBackStack() })
             }
         }
+    }
+
+    // Prueba pedida desde fuera: se muestra la pestaña Prueba, que es quien la inicia.
+    val startRequested by StartTestRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(startRequested) {
+        if (startRequested) nav.popBackStack(Tab.TEST.route, inclusive = false)
     }
 }

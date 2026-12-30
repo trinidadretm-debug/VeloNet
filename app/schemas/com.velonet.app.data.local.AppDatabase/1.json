@@ -1,0 +1,165 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "a009610bd69f3db134ece652c87495de",
+    "entities": [
+      {
+        "tableName": "test_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `status` TEXT NOT NULL, `downloadMbps` REAL NOT NULL, `uploadMbps` REAL NOT NULL, `pingMs` REAL NOT NULL, `jitterMs` REAL NOT NULL, `lossPercent` REAL NOT NULL, `loadedPingDownMs` REAL, `loadedPingUpMs` REAL, `connectionType` TEXT NOT NULL, `wifiName` TEXT, `carrier` TEXT, `mobileGeneration` TEXT, `serverName` TEXT NOT NULL, `serverLocation` TEXT, `publicIp` TEXT, `isp` TEXT, `bytesUsed` INTEGER NOT NULL, `isAutomatic` INTEGER NOT NULL, `downloadSamples` TEXT NOT NULL, `uploadSamples` TEXT NOT NULL, `errorMessage` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "downloadMbps",
+            "columnName": "downloadMbps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadMbps",
+            "columnName": "uploadMbps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pingMs",
+            "columnName": "pingMs",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jitterMs",
+            "columnName": "jitterMs",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lossPercent",
+            "columnName": "lossPercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "loadedPingDownMs",
+            "columnName": "loadedPingDownMs",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "loadedPingUpMs",
+            "columnName": "loadedPingUpMs",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "connectionType",
+            "columnName": "connectionType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wifiName",
+            "columnName": "wifiName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "carrier",
+            "columnName": "carrier",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mobileGeneration",
+            "columnName": "mobileGeneration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "serverName",
+            "columnName": "serverName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serverLocation",
+            "columnName": "serverLocation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "publicIp",
+            "columnName": "publicIp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isp",
+            "columnName": "isp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bytesUsed",
+            "columnName": "bytesUsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isAutomatic",
+            "columnName": "isAutomatic",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "downloadSamples",
+            "columnName": "downloadSamples",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadSamples",
+            "columnName": "uploadSamples",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "errorMessage",
+            "columnName": "errorMessage",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_test_results_timestamp",
+            "unique": false,
+            "columnNames": [
+              "timestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_test_results_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a009610bd69f3db134ece652c87495de')"
+    ]
+  }
+}

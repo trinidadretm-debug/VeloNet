@@ -26,14 +26,16 @@ class InternetProbe @Inject constructor(@SpeedTestClient private val client: OkH
 
     private suspend fun probeAll(): Boolean = withContext(Dispatchers.IO) {
         val quick = client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
-        URLS.any { url ->
+        urls.any { url ->
             // Solo un 204 exacto: un portal cautivo respondería con su propia página.
             runCatching { quick.newCall(Request.Builder().url(url).build()).execute().use { it.code == 204 } }.getOrDefault(false)
         }
     }
 
+    /** Servicios consultados; las pruebas los sustituyen por un servidor simulado. */
+    internal var urls = listOf("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204")
+
     private companion object {
-        val URLS = listOf("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204")
         const val RETRY_DELAY_MS = 10_000L
     }
 }

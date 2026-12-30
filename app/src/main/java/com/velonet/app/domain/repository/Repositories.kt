@@ -19,6 +19,9 @@ interface HistoryRepository {
     suspend fun save(result: SpeedTestResult): Long
     suspend fun delete(id: Long)
     suspend fun deleteAll()
+
+    /** Borra las pruebas anteriores a [timestamp] y devuelve cuántas eran. */
+    suspend fun deleteOlderThan(timestamp: Long): Int
     suspend fun getAllTests(): List<SpeedTestResult>
 }
 
@@ -31,6 +34,8 @@ interface SettingsRepository {
     suspend fun setLibreSpeedUrl(url: String)
     suspend fun setLibreSpeedPublicId(id: Int)
     suspend fun setMlabConsent(accepted: Boolean)
+    suspend fun setPlan(downMbps: Int, upMbps: Int)
+    suspend fun setRetentionDays(days: Int)
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setWarnMobileData(warn: Boolean)
     suspend fun setMonitorEnabled(enabled: Boolean)

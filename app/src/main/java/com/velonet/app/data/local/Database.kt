@@ -124,11 +124,14 @@ interface TestResultDao {
     @Query("DELETE FROM test_results WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM test_results WHERE timestamp < :timestamp")
+    suspend fun deleteOlderThan(timestamp: Long): Int
+
     @Query("DELETE FROM test_results")
     suspend fun deleteAll()
 }
 
-@Database(entities = [TestResultEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TestResultEntity::class], version = 1, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun testResultDao(): TestResultDao
 }

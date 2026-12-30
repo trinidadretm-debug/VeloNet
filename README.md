@@ -2,12 +2,14 @@
 
 App nativa (Kotlin + Jetpack Compose) que mide **descarga, subida, ping, jitter, pérdida y latencia bajo carga (bufferbloat)** usando los servidores públicos de Cloudflare, guarda un historial y puede vigilar tu conexión en segundo plano.
 
+Para medir sin buscar la app: mantén pulsado su icono → **Medir velocidad**, o añade el botón **Medir velocidad** al panel de ajustes rápidos.
+
 | Pestaña | Qué hace |
 |---|---|
 | **Prueba** | Botón INICIAR con pulso, velocímetro con escala no lineal, gráfica en vivo, tarjetas por fase, calificación final, compartir |
-| **Historial** | Lista (Room), filtros por red y fechas, gráfica de evolución, promedio / máximo / mínimo, deslizar para borrar, exportar CSV |
-| **Monitor** | Pruebas automáticas (WorkManager) cada 30 min / 1 h / 3 h / 6 h, "solo WiFi", línea de tiempo de 24 h, registro de caídas, aviso por umbral |
-| **Ajustes** | Mbps o MB/s, duración (8/12/20 s), conexiones (1–16), servidor Cloudflare o LibreSpeed, tema, aviso de datos móviles, consumo estimado |
+| **Historial** | Lista (Room), filtros por red y fechas, gráfica de evolución, promedio / máximo / mínimo, deslizar para borrar (con Deshacer), exportar CSV, comparar por red, servidor y hora, e informe PDF de 30 días para tu proveedor |
+| **Monitor** | Pruebas automáticas (WorkManager) cada 30 min / 1 h / 3 h / 6 h, "solo WiFi", línea de tiempo de 24 h, registro de caídas, aviso por umbral, consumo mensual estimado |
+| **Ajustes** | Mbps o MB/s, duración (8/12/20 s), conexiones (1–16), servidor Cloudflare o LibreSpeed, plan contratado, conservación del historial, tema, aviso de datos móviles, consumo estimado |
 
 ---
 
@@ -32,7 +34,7 @@ $env:JAVA_HOME = "$env:USERPROFILE\.jdks\corretto-21.0.13"
 
 El APK queda en `app\build\outputs\apk\debug\app-debug.apk`.
 
-**Pruebas unitarias** (estadística, calificación, caídas, CSV, codificación de muestras):
+**Pruebas unitarias** (motor de medición contra un servidor simulado, estadística, caídas, comparativas, informe, CSV):
 
 ```powershell
 .\gradlew.bat test
@@ -44,7 +46,7 @@ El APK queda en `app\build\outputs\apk\debug\app-debug.apk`.
 .\gradlew.bat assembleRelease
 ```
 
-Genera `app\build\outputs\apk\release\app-release.apk` (~2 MB, optimizado con R8). Es **mucho más fluido** que el APK de depuración. Si existe un `keystore.properties` en la raíz se firma con tu clave (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); si no, con la clave de depuración, válido para instalar en tus equipos pero no para Google Play. El archivo de claves no se sube a git.
+Genera `app\build\outputs\apk\release\app-release.apk` (~2 MB, optimizado con R8). Es **mucho más fluido** que el APK de depuración. Si existe un `keystore.properties` en la raíz se firma con tu clave (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); si no, con la clave de depuración, válido para instalar en tus equipos pero no para Google Play. El archivo de claves no se sube a git: **guarda una copia de `keystore.properties` y del `.jks`**, porque sin ellos no podrás publicar actualizaciones. Un APK firmado con otra clave no se instala encima del anterior; hay que desinstalarlo, y eso borra el historial.
 
 ## 2. Instalar el APK en el teléfono
 
@@ -79,7 +81,7 @@ Con HTTP/2, varias peticiones al mismo host se multiplexan en **una** conexión 
    - Un muestreador lee el contador **cada 100 ms** usando el tiempo real transcurrido (`System.nanoTime`).
    - **Resultado final:** se descartan las muestras de los primeros **2 s** (slow start de TCP) y se promedia el resto **quitando el 10 % más alto y el 10 % más bajo** (media recortada).
    - Al gauge y a la gráfica llega una media móvil de ~0,8 s para que la aguja no tiemble (no afecta al cálculo final).
-3. **Subida** — mismo esquema con `POST /__up`. Los datos se generan **una sola vez** (25 MB aleatorios, para que nada los comprima) y se reutilizan. Un `RequestBody` propio (`CountingRequestBody`) cuenta los bytes **realmente escritos en el sink** en bloques de 64 KB.
+3. **Subida** — mismo esquema con `POST /__up`. Los datos se generan **una sola vez** (1 MB aleatorio, para que nada los comprima) y se reutilizan. Un `RequestBody` propio (`CountingRequestBody`) cuenta los bytes **realmente escritos en el sink** en bloques de 64 KB.
 4. **Latencia bajo carga** — durante descarga y subida, otra conexión hace un ping cada **500 ms**; se informa la mediana como "ping en descarga" y "ping en subida". La diferencia con el ping en reposo indica el bufferbloat.
 5. **Detener** — cancela la corrutina y llama `Call.cancel()` sobre todas las peticiones registradas (`CallTracker`), así los sockets se cierran al instante aunque estén bloqueados leyendo.
 

@@ -30,6 +30,9 @@ class SettingsRepositoryImpl @Inject constructor(
         val LIBRE_URL = stringPreferencesKey("librespeed_url")
         val LIBRE_PUBLIC_ID = intPreferencesKey("librespeed_public_id")
         val MLAB_CONSENT = booleanPreferencesKey("mlab_consent")
+        val PLAN_DOWN = intPreferencesKey("plan_down")
+        val PLAN_UP = intPreferencesKey("plan_up")
+        val RETENTION = intPreferencesKey("retention_days")
         val THEME = stringPreferencesKey("theme")
         val WARN_MOBILE = booleanPreferencesKey("warn_mobile")
         val MONITOR = booleanPreferencesKey("monitor_enabled")
@@ -54,6 +57,9 @@ class SettingsRepositoryImpl @Inject constructor(
                 libreSpeedUrl = p[Keys.LIBRE_URL] ?: d.libreSpeedUrl,
                 libreSpeedPublicId = p[Keys.LIBRE_PUBLIC_ID] ?: d.libreSpeedPublicId,
                 mlabConsent = p[Keys.MLAB_CONSENT] ?: d.mlabConsent,
+                planDownMbps = p[Keys.PLAN_DOWN] ?: d.planDownMbps,
+                planUpMbps = p[Keys.PLAN_UP] ?: d.planUpMbps,
+                retentionDays = p[Keys.RETENTION] ?: d.retentionDays,
                 themeMode = p[Keys.THEME].toEnum(d.themeMode),
                 warnMobileData = p[Keys.WARN_MOBILE] ?: d.warnMobileData,
                 monitorEnabled = p[Keys.MONITOR] ?: d.monitorEnabled,
@@ -73,6 +79,13 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setLibreSpeedUrl(url: String) { dataStore.edit { it[Keys.LIBRE_URL] = url.trim() } }
     override suspend fun setLibreSpeedPublicId(id: Int) { dataStore.edit { it[Keys.LIBRE_PUBLIC_ID] = id } }
     override suspend fun setMlabConsent(accepted: Boolean) { dataStore.edit { it[Keys.MLAB_CONSENT] = accepted } }
+    override suspend fun setPlan(downMbps: Int, upMbps: Int) {
+        dataStore.edit {
+            it[Keys.PLAN_DOWN] = downMbps.coerceIn(0, 100_000)
+            it[Keys.PLAN_UP] = upMbps.coerceIn(0, 100_000)
+        }
+    }
+    override suspend fun setRetentionDays(days: Int) { dataStore.edit { it[Keys.RETENTION] = days.coerceAtLeast(0) } }
     override suspend fun setThemeMode(mode: ThemeMode) { dataStore.edit { it[Keys.THEME] = mode.name } }
     override suspend fun setWarnMobileData(warn: Boolean) { dataStore.edit { it[Keys.WARN_MOBILE] = warn } }
     override suspend fun setMonitorEnabled(enabled: Boolean) { dataStore.edit { it[Keys.MONITOR] = enabled } }

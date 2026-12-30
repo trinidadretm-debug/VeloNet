@@ -63,7 +63,7 @@ object NetworkModule {
                     .header("Cache-Control", "no-cache, no-store")
                     .header("Pragma", "no-cache")
                     .header("Accept-Encoding", "identity")
-                    .header("User-Agent", "VeloNet-Android/1.0")
+                    .header("User-Agent", "VeloNet-Android/1.1")
                     .build()
             )
         }

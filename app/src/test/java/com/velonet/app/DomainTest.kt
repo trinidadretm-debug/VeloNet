@@ -84,6 +84,43 @@ class DateRangeTest {
     }
 }
 
+class ComparisonsTest {
+    private val utc = java.time.ZoneOffset.UTC
+    private fun test(hour: Int, down: Double, wifi: String? = "Casa", server: String = "Cloudflare") = SpeedTestResult(
+        timestamp = hour * 3_600_000L, downloadMbps = down, uploadMbps = down / 2, pingMs = 20.0,
+        connectionType = com.velonet.app.domain.model.ConnectionType.WIFI, wifiName = wifi, serverName = server,
+    )
+    private val cmp = com.velonet.app.domain.stats.Comparisons
+
+    @Test fun `agrupa por red de más rápida a más lenta`() {
+        val groups = cmp.byNetwork(listOf(test(1, 10.0), test(2, 30.0), test(3, 100.0, wifi = "Oficina"), test(4, 5.0, wifi = null)))
+        assertEquals(listOf("WiFi · Oficina", "WiFi · Casa", "WiFi"), groups.map { it.label })
+        assertEquals(20.0, groups[1].downMbps, 1e-9)
+        assertEquals(2, groups[1].count)
+    }
+    @Test fun `agrupa por franja horaria en orden`() {
+        val groups = cmp.byHour(listOf(test(23, 10.0), test(5, 50.0), test(6, 40.0)), utc)
+        assertEquals(listOf(cmp.HOUR_BANDS[0], cmp.HOUR_BANDS[1], cmp.HOUR_BANDS[3]), groups.map { it.label })
+    }
+    @Test fun `porcentaje del plan`() {
+        assertEquals(80.0, cmp.planPercent(80.0, 100)!!, 1e-9)
+        assertNull(cmp.planPercent(80.0, 0))
+    }
+    @Test fun `informe cuenta pruebas bajo el plan y caídas del periodo`() {
+        val settings = com.velonet.app.domain.model.AppSettings(planDownMbps = 100, monitorEnabled = true)
+        val h = 3_600_000L
+        val off = SpeedTestResult(timestamp = 7 * h, status = TestStatus.NO_CONNECTION, isAutomatic = true)
+        val ok = test(8, 90.0).copy(isAutomatic = true)
+        val r = com.velonet.app.domain.report.ReportData.build(listOf(test(1, 90.0), test(6, 50.0), ok), listOf(off, ok), settings, 5 * h, 10 * h)
+        assertEquals(2, r.tests.size)   // la de la hora 1 queda fuera
+        assertEquals(1, r.belowPlan)
+        assertEquals(1, r.outages.size)
+        assertEquals(50.0, r.uptimePercent!!, 1e-9)
+    }
+    @Test fun `consumo mensual máximo del monitor`() =
+        assertEquals(72_000_000_000L, com.velonet.app.domain.stats.SpeedStats.monitorMonthlyMaxBytes(30))
+}
+
 class SampleCodecTest {
     @Test fun `ida y vuelta de muestras`() {
         val values = listOf(1.5, 87.42, 0.0, 950.13)

@@ -25,6 +25,10 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -64,11 +68,12 @@ import com.velonet.app.ui.theme.Velo
 import com.velonet.app.ui.theme.VeloType
 import com.velonet.app.ui.util.Fmt
 import com.velonet.app.ui.util.shareCsv
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(onOpenDetail: (Long) -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
+fun HistoryScreen(onOpenDetail: (Long) -> Unit, onOpenCompare: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val c = Velo.colors
@@ -79,6 +84,15 @@ fun HistoryScreen(onOpenDetail: (Long) -> Unit, viewModel: HistoryViewModel = hi
         viewModel.exports.collect { uri -> shareCsv(context, uri) }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.deleted.collectLatest { result ->
+            val answer = snackbar.showSnackbar("Prueba borrada", actionLabel = "Deshacer", duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) viewModel.restore(result)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().background(c.background),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
@@ -87,9 +101,11 @@ fun HistoryScreen(onOpenDetail: (Long) -> Unit, viewModel: HistoryViewModel = hi
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Historial", style = VeloType.title, color = c.text, modifier = Modifier.weight(1f))
+                SquareIconButton(R.drawable.ic_compare, "Comparar e informe", enabled = true, onClick = onOpenCompare)
+                Spacer(Modifier.width(8.dp))
                 SquareIconButton(R.drawable.ic_delete, "Borrar todo", enabled = state.totalCount > 0) { confirmDeleteAll = true }
                 Spacer(Modifier.width(8.dp))
-                SquareIconButton(R.drawable.ic_export, "Exportar a CSV", enabled = state.totalCount > 0) { viewModel.exportCsv() }
+                SquareIconButton(R.drawable.ic_export, "Exportar a CSV", enabled = state.items.isNotEmpty()) { viewModel.exportCsv() }
             }
         }
         item {
@@ -117,12 +133,15 @@ fun HistoryScreen(onOpenDetail: (Long) -> Unit, viewModel: HistoryViewModel = hi
             item { StatsRow(state) }
             item { SectionLabel("Pruebas (${state.items.size})", Modifier.padding(top = 4.dp)) }
             items(state.items, key = { it.id }) { r ->
-                SwipeToDeleteRow(onDelete = { viewModel.delete(r.id) }) {
+                SwipeToDeleteRow(onDelete = { viewModel.delete(r) }) {
                     HistoryRow(r, state.unit, onClick = { onOpenDetail(r.id) })
                 }
             }
             item { Text("Desliza una prueba hacia la izquierda para borrarla", style = VeloType.caption, color = c.textMuted) }
         }
+    }
+
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (confirmDeleteAll) {

@@ -436,6 +436,8 @@ class SpeedTestEngine @Inject constructor(
             else -> SpeedStats.confirmedUploadMbps(uploadSpans.toList(), warmupMs, streams = connections * STREAMS_PER_CONNECTION)
         }
         val mbps = confirmed?.takeIf { it > 0 && it.isFinite() } ?: sampled
+        // Llegaron unos pocos bytes y se atascó: no es una velocidad de 0, es una medición fallida.
+        if (mbps <= 0) throw SpeedTestException(SpeedTestError.SERVER_UNAVAILABLE, lastError.get())
         TransferResult(
             mbps = mbps,
             samples = smoothed.toList(),

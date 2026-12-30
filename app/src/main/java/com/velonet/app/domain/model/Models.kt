@@ -168,6 +168,11 @@ data class AppSettings(
     val libreSpeedPublicId: Int = 0,
     /** El usuario aceptó que M-Lab publique sus resultados, incluida su IP. */
     val mlabConsent: Boolean = false,
+    /** Velocidad contratada con el proveedor, en Mbps (0 = sin configurar). */
+    val planDownMbps: Int = 0,
+    val planUpMbps: Int = 0,
+    /** Días que se conserva el historial (0 = para siempre). */
+    val retentionDays: Int = 0,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val warnMobileData: Boolean = true,
     val monitorEnabled: Boolean = false,
@@ -179,6 +184,7 @@ data class AppSettings(
     companion object {
         val DURATIONS = listOf(8, 12, 20)
         val MONITOR_INTERVALS = listOf(30, 60, 180, 360)
+        val RETENTION_DAYS = listOf(0, 30, 90, 365)
         const val MIN_CONNECTIONS = 1
         const val MAX_CONNECTIONS = 16
     }

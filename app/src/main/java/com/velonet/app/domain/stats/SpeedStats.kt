@@ -187,6 +187,9 @@ object SpeedStats {
         return 1f
     }
 
+    /** Consumo máximo del monitor en 30 días: dos fases de hasta 25 MB cada [intervalMinutes]. */
+    fun monitorMonthlyMaxBytes(intervalMinutes: Int): Long = 30L * 24 * 60 / intervalMinutes * 2 * 25_000_000L
+
     /** Megabytes aproximados que consume una prueba de [seconds] por fase a [mbps]. */
     fun estimatedDataMB(mbps: Double, seconds: Int, phases: Int = 2): Double =
         mbps / 8.0 * seconds * phases

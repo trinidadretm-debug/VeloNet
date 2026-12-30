@@ -25,6 +25,7 @@ import com.velonet.app.R
 import com.velonet.app.data.measurement.ResultFactory
 import com.velonet.app.data.measurement.SpeedTestEngine
 import com.velonet.app.data.measurement.SpeedTestEvent
+import com.velonet.app.data.repository.HistoryCleaner
 import com.velonet.app.data.server.ServerProvider
 import com.velonet.app.domain.model.AppSettings
 import com.velonet.app.domain.model.ConnectionType
@@ -62,6 +63,7 @@ class MonitorWorker @AssistedInject constructor(
     private val networkInfoRepository: NetworkInfoRepository,
     private val notifier: AlertNotifier,
     private val probe: InternetProbe,
+    private val cleaner: HistoryCleaner,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -69,6 +71,8 @@ class MonitorWorker @AssistedInject constructor(
         // "Probar ahora" funciona aunque el monitoreo periódico esté apagado.
         val forced = inputData.getBoolean(KEY_FORCED, false)
         if (!settings.monitorEnabled && !forced) return Result.success()
+
+        cleaner.clean()
 
         // Android le quitó la red a la app (reposo, ahorro de batería o de datos): no es una caída.
         if (networkInfoRepository.isBlockedBySystem()) return Result.success()

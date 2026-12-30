@@ -88,12 +88,16 @@ fun shareResult(context: Context, r: SpeedTestResult, unit: SpeedUnit) {
     context.startActivity(Intent.createChooser(intent, "Compartir resultado"))
 }
 
-fun shareCsv(context: Context, uri: Uri) {
+fun shareCsv(context: Context, uri: Uri) = shareFile(context, uri, "text/csv", "Historial de VeloNet", "Exportar historial")
+
+fun sharePdf(context: Context, uri: Uri) = shareFile(context, uri, "application/pdf", "Informe de conexión de VeloNet", "Compartir informe")
+
+private fun shareFile(context: Context, uri: Uri, mime: String, subject: String, chooser: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/csv"
+        type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Historial de VeloNet")
+        putExtra(Intent.EXTRA_SUBJECT, subject)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Exportar historial"))
+    context.startActivity(Intent.createChooser(intent, chooser))
 }

@@ -51,6 +51,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.velonet.app.data.repository.HistoryCleaner
 import com.velonet.app.data.server.LibreSpeedEntry
 import com.velonet.app.data.server.LibreSpeedServer
 import com.velonet.app.data.server.ServerCatalog
@@ -83,6 +84,7 @@ class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val networkInfo: NetworkInfoRepository,
     private val catalog: ServerCatalog,
+    private val cleaner: HistoryCleaner,
 ) : ViewModel() {
     private val _publicServers = MutableStateFlow<List<LibreSpeedEntry>>(emptyList())
     val publicServers: StateFlow<List<LibreSpeedEntry>> = _publicServers
@@ -113,6 +115,11 @@ class SettingsViewModel @Inject constructor(
         repo.setMlabConsent(true)
         repo.setServerType(ServerType.MLAB)
     }
+    fun setPlan(down: Int, up: Int) = viewModelScope.launch { repo.setPlan(down, up) }
+    fun setRetention(days: Int) = viewModelScope.launch {
+        repo.setRetentionDays(days)
+        cleaner.clean()
+    }
     fun setLibreUrl(url: String) = viewModelScope.launch { repo.setLibreSpeedUrl(url) }
     fun setTheme(m: ThemeMode) = viewModelScope.launch { repo.setThemeMode(m) }
     fun setWarnMobile(v: Boolean) = viewModelScope.launch { repo.setWarnMobileData(v) }
@@ -122,6 +129,7 @@ class SettingsViewModel @Inject constructor(
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
     val c = Velo.colors
+    var confirmRetention by remember { mutableStateOf<Int?>(null) }
     var askMlabConsent by remember { mutableStateOf(false) }
     var phoneGranted by remember { mutableStateOf(viewModel.hasPhonePermission()) }
     var locationGranted by remember { mutableStateOf(viewModel.hasLocationPermission()) }
@@ -271,6 +279,27 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             ServerType.CLOUDFLARE -> Unit
         }
 
+        SectionLabel("Tu plan contratado")
+        VeloCard(Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlanField("Descarga (Mbps)", s.planDownMbps, Modifier.weight(1f)) { viewModel.setPlan(it, s.planUpMbps) }
+                PlanField("Subida (Mbps)", s.planUpMbps, Modifier.weight(1f)) { viewModel.setPlan(s.planDownMbps, it) }
+            }
+            Text(
+                "Opcional. Cada resultado y el informe PDF mostrarán qué porcentaje de tu plan recibes.",
+                style = VeloType.caption, color = c.textMuted, modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
+        SectionLabel("Conservar el historial")
+        VeloCard(Modifier.fillMaxWidth()) {
+            SegmentedControl(
+                AppSettings.RETENTION_DAYS, s.retentionDays,
+                { if (it == 0) "Siempre" else if (it == 365) "1 año" else "$it días" },
+                { days -> if (days == 0) viewModel.setRetention(0) else if (days != s.retentionDays) confirmRetention = days },
+            )
+        }
+
         SectionLabel("Apariencia")
         VeloCard(Modifier.fillMaxWidth()) {
             SegmentedControl(ThemeMode.entries, s.themeMode, { it.label }, viewModel::setTheme)
@@ -288,7 +317,17 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             ) { phoneLauncher.launch(Manifest.permission.READ_PHONE_STATE) }
         }
 
-        Text("VeloNet 1.0 · Mediciones con speed.cloudflare.com", style = VeloType.caption, color = c.textMuted, modifier = Modifier.padding(top = 8.dp))
+        Text("VeloNet 1.1 · Mediciones con ${s.serverType.label}", style = VeloType.caption, color = c.textMuted, modifier = Modifier.padding(top = 8.dp))
+    }
+
+    confirmRetention?.let { days ->
+        AlertDialog(
+            onDismissRequest = { confirmRetention = null },
+            title = { Text("¿Borrar las pruebas antiguas?") },
+            text = { Text("Se borrarán ahora, y de forma automática en adelante, las pruebas con más de $days días. No se pueden recuperar.") },
+            confirmButton = { TextButton(onClick = { viewModel.setRetention(days); confirmRetention = null }) { Text("Borrar", color = c.red) } },
+            dismissButton = { TextButton(onClick = { confirmRetention = null }) { Text("Cancelar") } },
+        )
     }
 
     if (askMlabConsent) {
@@ -297,6 +336,27 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             onDismiss = { askMlabConsent = false },
         )
     }
+}
+
+/** Campo numérico de Mbps; vacío equivale a 0 (sin configurar). */
+@Composable
+private fun PlanField(label: String, value: Int, modifier: Modifier, onChange: (Int) -> Unit) {
+    var edited by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(value) { if (!edited) text = if (value == 0) "" else value.toString() }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v ->
+            text = v.filter { it.isDigit() }.take(5)
+            edited = true
+            onChange(text.toIntOrNull() ?: 0)
+        },
+        label = { Text(label, fontSize = 12.sp) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Velo.colors.cyan, unfocusedBorderColor = Velo.colors.border),
+        modifier = modifier,
+    )
 }
 
 /** M-Lab pide consentimiento informado antes de medir, porque publica los resultados con la IP. */

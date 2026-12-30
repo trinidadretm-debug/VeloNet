@@ -22,8 +22,8 @@ android {
         applicationId = "com.velonet.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -67,6 +67,8 @@ kotlin {
 
 ksp {
     arg("room.generateKotlin", "true")
+    // Esquema de cada versión de la base de datos: necesario para escribir y probar migraciones.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -105,6 +107,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.org.json) // org.json real (en Android viene del sistema)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kotlinx.coroutines.debug)
 }

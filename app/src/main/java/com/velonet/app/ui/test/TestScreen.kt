@@ -60,6 +60,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velonet.app.R
 import com.velonet.app.data.starlink.StarlinkStatus
+import com.velonet.app.domain.model.AppSettings
 import com.velonet.app.domain.model.ConnectionType
 import com.velonet.app.domain.model.SpeedTestError
 import com.velonet.app.domain.model.SpeedTestResult
@@ -67,6 +68,7 @@ import com.velonet.app.domain.model.SpeedUnit
 import com.velonet.app.domain.model.TestPhase
 import com.velonet.app.domain.rating.ConnectionRater
 import com.velonet.app.domain.rating.QualityLevel
+import com.velonet.app.domain.stats.Comparisons
 import com.velonet.app.domain.stats.SpeedStats
 import com.velonet.app.ui.components.InfoRow
 import com.velonet.app.ui.components.LineChart
@@ -76,6 +78,7 @@ import com.velonet.app.ui.components.PulseStartButton
 import com.velonet.app.ui.components.SpeedGauge
 import com.velonet.app.ui.components.VeloButton
 import com.velonet.app.ui.components.VeloCard
+import com.velonet.app.ui.quick.StartTestRequest
 import com.velonet.app.ui.theme.MonoFamily
 import com.velonet.app.ui.theme.Velo
 import com.velonet.app.ui.theme.VeloType
@@ -90,6 +93,15 @@ fun TestScreen(viewModel: TestViewModel = hiltViewModel()) {
     // Sin "by": se pasa el State y solo lo leen los composables que cambian a 10 Hz.
     val live = viewModel.live.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // Prueba pedida desde el acceso rápido de Android (icono de la app o panel de ajustes rápidos).
+    val startRequested by StartTestRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(startRequested) {
+        if (startRequested) {
+            StartTestRequest.consume()
+            viewModel.onStartClicked()
+        }
+    }
     var showLocationRationale by remember { mutableStateOf(false) }
 
     // Mientras se mide, la pantalla no se atenúa ni se apaga (equivale a FLAG_KEEP_SCREEN_ON).
@@ -136,6 +148,7 @@ fun TestScreen(viewModel: TestViewModel = hiltViewModel()) {
                         result = r,
                         limit = state.limit?.takeIf { state.showLimit },
                         dish = state.dish,
+                        settings = state.settings,
                         onDismissLimit = viewModel::dismissLimit,
                         unit = state.settings.unit,
                         onRepeat = viewModel::onStartClicked,
@@ -418,6 +431,7 @@ fun FinishedContent(
     limit: ServerLimitUi? = null,
     onDismissLimit: () -> Unit = {},
     dish: StarlinkStatus? = null,
+    settings: AppSettings = AppSettings(),
 ) {
     val c = Velo.colors
     val quality = ConnectionRater.rate(result.downloadMbps, result.uploadMbps, result.pingMs, result.jitterMs, result.lossPercent)
@@ -432,6 +446,7 @@ fun FinishedContent(
         }
         limit?.let { LimitNote(it, onDismissLimit) }
         ResultCards(result, unit)
+        PlanCard(result, settings)
         MetricsRow(result.pingMs, result.jitterMs, result.lossPercent)
         QualityCard(quality, result)
         dish?.let { DishSummary(it) }
@@ -446,6 +461,24 @@ fun FinishedContent(
                 "Compartir", onClick = onShare, modifier = Modifier.weight(1f),
                 background = c.surfaceAlt, content = c.text, border = c.border, icon = R.drawable.ic_share,
             )
+        }
+    }
+}
+
+/** Compara el resultado con la velocidad contratada; no se muestra si no hay plan en Ajustes. */
+@Composable
+fun PlanCard(result: SpeedTestResult, settings: AppSettings) {
+    val rows = listOfNotNull(
+        Comparisons.planPercent(result.downloadMbps, settings.planDownMbps)?.let { Triple("Descarga", it, settings.planDownMbps) },
+        Comparisons.planPercent(result.uploadMbps, settings.planUpMbps)?.let { Triple("Subida", it, settings.planUpMbps) },
+    )
+    if (rows.isEmpty()) return
+    val c = Velo.colors
+    VeloCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("Frente a tu plan contratado", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+        rows.forEach { (label, percent, plan) ->
+            val color = if (percent >= 80) c.green else if (percent >= 50) c.yellow else c.red
+            InfoRow(label, "${percent.roundToInt()} % de $plan Mbps", valueColor = color)
         }
     }
 }

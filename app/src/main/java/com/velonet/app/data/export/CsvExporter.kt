@@ -34,7 +34,7 @@ class CsvExporter @Inject constructor(
 
         fun toCsv(results: List<SpeedTestResult>): String {
             val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-            val sb = StringBuilder("﻿").append(HEADER).append('\n') // BOM para que Excel lea los acentos
+            val sb = StringBuilder("\uFEFF").append(HEADER).append('\n') // BOM para que Excel lea los acentos
             for (r in results) {
                 sb.append(
                     listOf(

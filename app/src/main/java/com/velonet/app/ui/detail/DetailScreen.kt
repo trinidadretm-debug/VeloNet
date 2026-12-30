@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,7 @@ import com.velonet.app.ui.components.InfoRow
 import com.velonet.app.ui.components.LineChart
 import com.velonet.app.ui.components.VeloButton
 import com.velonet.app.ui.components.VeloCard
+import com.velonet.app.ui.test.PlanCard
 import com.velonet.app.ui.test.QualityCard
 import com.velonet.app.ui.test.ResultCards
 import com.velonet.app.ui.theme.Velo
@@ -85,6 +91,7 @@ fun DetailScreen(onBack: () -> Unit, viewModel: DetailViewModel = hiltViewModel(
     val c = Velo.colors
     val context = LocalContext.current
     val unit = state.settings.unit
+    var confirmDelete by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -118,6 +125,7 @@ fun DetailScreen(onBack: () -> Unit, viewModel: DetailViewModel = hiltViewModel(
             style = VeloType.label, color = c.textMuted,
         )
         ResultCards(r, unit)
+        PlanCard(r, state.settings)
 
         VeloCard(Modifier.fillMaxWidth()) {
             Text("Descarga (en el tiempo)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text)
@@ -149,9 +157,19 @@ fun DetailScreen(onBack: () -> Unit, viewModel: DetailViewModel = hiltViewModel(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             VeloButton("Compartir", onClick = { shareResult(context, r, unit) }, modifier = Modifier.weight(1f), icon = R.drawable.ic_share)
             VeloButton(
-                "Borrar", onClick = { viewModel.delete(onBack) }, modifier = Modifier.weight(1f),
+                "Borrar", onClick = { confirmDelete = true }, modifier = Modifier.weight(1f),
                 background = c.dangerBg, content = c.red, border = c.dangerBorder, icon = R.drawable.ic_delete,
             )
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("¿Borrar esta prueba?") },
+            text = { Text("Esta acción no se puede deshacer.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(onBack) }) { Text("Borrar", color = c.red) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
     }
 }

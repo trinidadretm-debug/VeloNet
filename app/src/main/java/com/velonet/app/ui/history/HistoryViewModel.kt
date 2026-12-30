@@ -95,11 +95,21 @@ class HistoryViewModel @Inject constructor(
     fun setNetworkFilter(f: NetworkFilter) { networkFilter.value = f }
     fun setRange(r: DateRange) { range.value = r }
 
-    fun delete(id: Long) = viewModelScope.launch { historyRepository.delete(id) }
+    private val _deleted = Channel<SpeedTestResult>(Channel.BUFFERED)
+    /** Prueba recién borrada, para ofrecer "Deshacer". */
+    val deleted: Flow<SpeedTestResult> = _deleted.receiveAsFlow()
+
+    fun delete(result: SpeedTestResult) = viewModelScope.launch {
+        historyRepository.delete(result.id)
+        _deleted.send(result)
+    }
+
+    /** La recupera con un id nuevo: con el mismo, la fila reaparecería ya deslizada y se borraría otra vez. */
+    fun restore(result: SpeedTestResult) = viewModelScope.launch { historyRepository.save(result.copy(id = 0)) }
     fun deleteAll() = viewModelScope.launch { historyRepository.deleteAll() }
 
     fun exportCsv() = viewModelScope.launch {
-        val items = state.value.items.ifEmpty { historyRepository.getAllTests() }
+        val items = state.value.items
         _exports.send(csvExporter.export(items))
     }
 

@@ -26,13 +26,29 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.VeloNet.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Botón "Medir velocidad" del panel de ajustes rápidos. -->
+        <service
+            android:name=".ui.quick.SpeedTestTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_nav_test"
+            android:label="@string/shortcut_start_test"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Compartir el CSV exportado del historial. -->
         <provider
