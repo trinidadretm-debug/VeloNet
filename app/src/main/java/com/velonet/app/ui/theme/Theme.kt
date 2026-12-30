@@ -122,13 +122,17 @@ object VeloType {
     val caption = TextStyle(fontSize = 11.sp)
 }
 
+/** true si con este ajuste la app se dibuja en oscuro. */
+@Composable
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+}
+
 @Composable
 fun VeloNetTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val dark = when (mode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    }
+    val dark = mode.isDark()
     val velo = if (dark) DarkVelo else LightVelo
     val scheme = if (dark) {
         darkColorScheme(

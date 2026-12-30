@@ -46,4 +46,7 @@ object ResultFactory {
         isAutomatic = true,
         errorMessage = message,
     )
+
+    /** La prueba automática falló pero SÍ había internet: no cuenta como caída. */
+    fun serverError(network: NetworkInfo, message: String) = outage(network, message).copy(status = TestStatus.ERROR)
 }

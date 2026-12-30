@@ -23,7 +23,8 @@ class ServerProvider @Inject constructor(
 
     fun serverFor(settings: AppSettings): SpeedTestServer = when (settings.serverType) {
         ServerType.CLOUDFLARE -> cloudflare
-        ServerType.MLAB -> MlabServer()
+        // M-Lab publica la IP de cada prueba: no se usa hasta que el usuario lo acepta.
+        ServerType.MLAB -> if (settings.mlabConsent) MlabServer() else cloudflare
         ServerType.LIBRESPEED_PUBLIC -> LibreSpeedPublicServer(catalog, settings.libreSpeedPublicId)
         ServerType.LIBRESPEED ->
             if (LibreSpeedServer.isValidUrl(settings.libreSpeedUrl)) LibreSpeedServer.custom(settings.libreSpeedUrl) else cloudflare
@@ -66,7 +67,7 @@ class ServerCatalog @Inject constructor(
             return (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val server = o.optString("server").let { if (it.startsWith("//")) "https:$it" else it }
-                if (!server.startsWith("http")) return@mapNotNull null
+                if (!LibreSpeedServer.isValidUrl(server)) return@mapNotNull null // sin HTTPS Android lo bloquea
                 LibreSpeedEntry(
                     id = o.optInt("id"),
                     name = o.optString("name"),

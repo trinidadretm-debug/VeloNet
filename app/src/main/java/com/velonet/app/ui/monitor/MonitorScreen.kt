@@ -48,12 +48,14 @@ import com.velonet.app.data.starlink.StarlinkStatus
 import com.velonet.app.data.worker.MonitorScheduler
 import com.velonet.app.ui.starlink.StarlinkCard
 import com.velonet.app.domain.model.AppSettings
+import com.velonet.app.domain.model.ConnectionType
 import com.velonet.app.domain.model.SpeedTestResult
 import com.velonet.app.domain.model.TestStatus
 import com.velonet.app.domain.monitor.HourState
 import com.velonet.app.domain.monitor.OutageCalculator
 import com.velonet.app.domain.monitor.OutagePeriod
 import com.velonet.app.domain.repository.HistoryRepository
+import com.velonet.app.domain.repository.NetworkInfoRepository
 import com.velonet.app.domain.repository.SettingsRepository
 import com.velonet.app.domain.stats.SpeedStats
 import com.velonet.app.ui.components.IconBadge
@@ -67,6 +69,7 @@ import com.velonet.app.ui.theme.Velo
 import com.velonet.app.ui.theme.VeloType
 import com.velonet.app.ui.util.Fmt
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -93,6 +96,7 @@ class MonitorViewModel @Inject constructor(
     historyRepository: HistoryRepository,
     private val scheduler: MonitorScheduler,
     starlinkClient: StarlinkClient,
+    private val networkInfo: NetworkInfoRepository,
 ) : ViewModel() {
 
     private val since = System.currentTimeMillis() - 7 * 86_400_000L
@@ -108,7 +112,9 @@ class MonitorViewModel @Inject constructor(
             nextRun = next,
             timeline = OutageCalculator.hourlyTimeline(auto, now, settings.alertThresholdMbps.toDouble()),
             uptime = OutageCalculator.uptimePercent(last24),
-            outages = OutageCalculator.outages(auto),
+            outages = OutageCalculator.outages(
+                auto, now, OutageCalculator.maxGapMs(settings.monitorIntervalMinutes), monitoring = settings.monitorEnabled,
+            ),
             slowTests = auto.filter { it.status == TestStatus.OK && it.downloadMbps < settings.alertThresholdMbps }.take(5),
             lastAuto = auto.firstOrNull(),
             starlink = dish,
@@ -126,12 +132,25 @@ class MonitorViewModel @Inject constructor(
     fun setWifiOnly(v: Boolean) = change { setMonitorWifiOnly(v) }
     fun setAlertEnabled(v: Boolean) = change { setAlertEnabled(v) }
     fun setThreshold(mbps: Int) = change { setAlertThreshold(mbps) }
-    fun runNow() = scheduler.runNow()
+
+    val runningNow: StateFlow<Boolean> = scheduler.runningNow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _notice = MutableStateFlow<String?>(null)
+    /** Motivo por el que "Probar ahora" no puede ejecutarse (null = ninguno). */
+    val notice: StateFlow<String?> = _notice
+
+    fun runNow() = viewModelScope.launch {
+        val blocked = settingsRepository.settings.first().monitorWifiOnly && networkInfo.current().type == ConnectionType.MOBILE
+        _notice.value = if (blocked) "Estás usando datos móviles y \"Solo con WiFi\" está activo. Desactívalo o conéctate a una red WiFi." else null
+        if (!blocked) scheduler.runNow()
+    }
 }
 
 @Composable
 fun MonitorScreen(onOpenStarlink: () -> Unit = {}, viewModel: MonitorViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val runningNow by viewModel.runningNow.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
     val c = Velo.colors
     val s = state.settings
     var editThreshold by remember { mutableStateOf(false) }
@@ -235,13 +254,19 @@ fun MonitorScreen(onOpenStarlink: () -> Unit = {}, viewModel: MonitorViewModel =
         }
 
         VeloButton(
-            "Probar ahora (modo ligero)", onClick = viewModel::runNow, modifier = Modifier.fillMaxWidth(),
+            if (runningNow) "Probando…" else "Probar ahora (modo ligero)",
+            onClick = { if (!runningNow) viewModel.runNow() }, modifier = Modifier.fillMaxWidth(),
             background = c.surfaceAlt, content = c.text, border = c.border, icon = R.drawable.ic_refresh,
         )
+        notice?.let { Text(it, style = VeloType.caption, color = c.yellow) }
         state.lastAuto?.let {
             Text(
                 "Última prueba automática: ${Fmt.relative(it.timestamp)}" +
-                    if (it.status == TestStatus.OK) " · ↓ ${SpeedStats.formatNumber(it.downloadMbps)} Mbps" else " · sin conexión",
+                    when (it.status) {
+                        TestStatus.OK -> " · ↓ ${SpeedStats.formatNumber(it.downloadMbps)} Mbps"
+                        TestStatus.NO_CONNECTION -> " · sin conexión"
+                        TestStatus.ERROR -> " · había internet, pero falló el servidor de medición"
+                    },
                 style = VeloType.caption, color = c.textMuted,
             )
         }

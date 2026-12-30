@@ -29,6 +29,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val SERVER = stringPreferencesKey("server")
         val LIBRE_URL = stringPreferencesKey("librespeed_url")
         val LIBRE_PUBLIC_ID = intPreferencesKey("librespeed_public_id")
+        val MLAB_CONSENT = booleanPreferencesKey("mlab_consent")
         val THEME = stringPreferencesKey("theme")
         val WARN_MOBILE = booleanPreferencesKey("warn_mobile")
         val MONITOR = booleanPreferencesKey("monitor_enabled")
@@ -52,6 +53,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 serverType = p[Keys.SERVER].toEnum(d.serverType),
                 libreSpeedUrl = p[Keys.LIBRE_URL] ?: d.libreSpeedUrl,
                 libreSpeedPublicId = p[Keys.LIBRE_PUBLIC_ID] ?: d.libreSpeedPublicId,
+                mlabConsent = p[Keys.MLAB_CONSENT] ?: d.mlabConsent,
                 themeMode = p[Keys.THEME].toEnum(d.themeMode),
                 warnMobileData = p[Keys.WARN_MOBILE] ?: d.warnMobileData,
                 monitorEnabled = p[Keys.MONITOR] ?: d.monitorEnabled,
@@ -70,6 +72,7 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setServerType(type: ServerType) { dataStore.edit { it[Keys.SERVER] = type.name } }
     override suspend fun setLibreSpeedUrl(url: String) { dataStore.edit { it[Keys.LIBRE_URL] = url.trim() } }
     override suspend fun setLibreSpeedPublicId(id: Int) { dataStore.edit { it[Keys.LIBRE_PUBLIC_ID] = id } }
+    override suspend fun setMlabConsent(accepted: Boolean) { dataStore.edit { it[Keys.MLAB_CONSENT] = accepted } }
     override suspend fun setThemeMode(mode: ThemeMode) { dataStore.edit { it[Keys.THEME] = mode.name } }
     override suspend fun setWarnMobileData(warn: Boolean) { dataStore.edit { it[Keys.WARN_MOBILE] = warn } }
     override suspend fun setMonitorEnabled(enabled: Boolean) { dataStore.edit { it[Keys.MONITOR] = enabled } }

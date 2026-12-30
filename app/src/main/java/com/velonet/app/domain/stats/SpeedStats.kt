@@ -62,6 +62,21 @@ object SpeedStats {
     }
 
     /**
+     * Velocidad de una fase cortada por el tope de datos (modo ligero). En conexiones rápidas el tope
+     * llega antes de que acabe el calentamiento normal, así que se descarta como mucho la primera
+     * mitad de la fase y se mide bytes / tiempo hasta el instante exacto [end] en que se alcanzó.
+     *
+     * @param points pares (ns desde el inicio, bytes acumulados), en orden.
+     */
+    fun cappedSpeed(points: List<Pair<Long, Long>>, end: Pair<Long, Long>, warmupNs: Long): Double {
+        val from = minOf(warmupNs, end.first / 2)
+        val base = points.firstOrNull { it.first >= from && end.first - it.first >= MIN_CAPPED_WINDOW_NS } ?: (0L to 0L)
+        return bytesToMbps(end.second - base.second, end.first - base.first)
+    }
+
+    private const val MIN_CAPPED_WINDOW_NS = 50_000_000L
+
+    /**
      * Una petición de subida que el servidor CONFIRMÓ: respondió después de recibir el cuerpo entero.
      * Tiempos en ms desde el inicio de la fase; [stream] identifica el flujo que la hizo.
      */

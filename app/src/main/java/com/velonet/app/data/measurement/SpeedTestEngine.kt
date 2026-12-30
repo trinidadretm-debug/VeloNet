@@ -242,8 +242,17 @@ class SpeedTestEngine @Inject constructor(
         val maxBytes = config.maxBytesPerPhase
 
         // Condición de parada común: tiempo cumplido, "Detener", tope de datos o fase estancada.
+        // Instante (ns desde el inicio) y bytes en que se alcanzó el tope de datos; null si no se alcanzó.
+        val capHit = AtomicReference<Pair<Long, Long>?>(null)
         val shouldStop: () -> Boolean = {
-            stop.get() || System.nanoTime() >= deadline || (maxBytes != null && counter.get() >= maxBytes)
+            val now = System.nanoTime()
+            if (stop.get() || now >= deadline) {
+                true
+            } else {
+                val bytes = counter.get()
+                if (maxBytes != null && bytes >= maxBytes) capHit.compareAndSet(null, (now - start) to bytes)
+                capHit.get() != null
+            }
         }
 
         // Subidas que el servidor confirmó (respondió tras recibir todo el cuerpo). El contador
@@ -361,6 +370,7 @@ class SpeedTestEngine @Inject constructor(
 
         // --- Muestreador: cada 100 ms calcula la velocidad del intervalo ---
         val raw = ArrayList<Pair<Long, Double>>()   // (ms desde el inicio, Mbps del intervalo)
+        val cumulative = ArrayList<Pair<Long, Long>>() // (ns desde el inicio, bytes acumulados)
         val smoothed = ArrayList<Double>()          // media móvil para gauge y gráfica
         val window = ArrayDeque<Double>()
         var lastTime = start
@@ -377,6 +387,7 @@ class SpeedTestEngine @Inject constructor(
                 val instant = SpeedStats.bytesToMbps(bytes - lastBytes, now - lastTime)
                 val elapsedMs = (now - start) / 1_000_000
                 raw += elapsedMs to instant
+                cumulative += (now - start) to bytes
                 if (bytes > lastBytes) lastProgressNs = now
                 lastTime = now
                 lastBytes = bytes
@@ -413,8 +424,12 @@ class SpeedTestEngine @Inject constructor(
         // Resultado final: sin los primeros segundos (slow start) y sin el 10 % extremo.
         // En la subida manda lo que confirmó el servidor (NDT7: sus propias medidas; HTTP: peticiones
         // completadas); lo escrito en el socket solo se usa si no hay confirmaciones suficientes.
-        val warmupMs = (config.warmupSeconds * 1000).toLong()
-        val sampled = SpeedStats.finalSpeed(raw, warmupMs = warmupMs)
+        // Si el tope de datos cortó la fase, el calentamiento se acorta para no medir solo el arranque.
+        val capped = capHit.get()
+        val fullWarmupMs = (config.warmupSeconds * 1000).toLong()
+        val warmupMs = if (capped != null) minOf(fullWarmupMs, capped.first / 2_000_000) else fullWarmupMs
+        val sampled = if (capped != null) SpeedStats.cappedSpeed(cumulative, capped, fullWarmupMs * 1_000_000)
+        else SpeedStats.finalSpeed(raw, warmupMs = warmupMs)
         val confirmed = when {
             phase != TestPhase.UPLOAD -> null
             wsRequest != null -> SpeedStats.serverReportedMbps(serverMeasurements.toList(), warmupUs = warmupMs * 1000)

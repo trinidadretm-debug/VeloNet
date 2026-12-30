@@ -75,6 +75,20 @@ class SpeedStatsTest {
         assertEquals(15.0, SpeedStats.finalSpeed(samples, warmupMs = 2000), eps)
     }
 
+    // --- Fase cortada por el tope de datos ---
+    private fun ms(v: Long) = v * 1_000_000
+    @Test fun `con tope temprano descarta la primera mitad`() {
+        // Arranque lento 200 ms y luego 500 Mbps (6,25 MB cada 100 ms)
+        val points = listOf(ms(100) to 1_000_000L, ms(200) to 3_000_000L, ms(300) to 9_250_000L, ms(400) to 15_500_000L)
+        assertEquals(500.0, SpeedStats.cappedSpeed(points, ms(400) to 15_500_000L, warmupNs = ms(1500)), 1e-6)
+    }
+    @Test fun `con tope tardío usa el calentamiento normal`() {
+        val points = (1L..40L).map { ms(it * 100) to if (it <= 15) it * 10_000 else 150_000 + (it - 15) * 1_000_000 }
+        assertEquals(80.0, SpeedStats.cappedSpeed(points, points.last(), warmupNs = ms(1500)), 1e-6)
+    }
+    @Test fun `con tope antes de la primera muestra usa la media total`() =
+        assertEquals(4000.0, SpeedStats.cappedSpeed(emptyList(), ms(50) to 25_000_000L, warmupNs = ms(1500)), 1e-6)
+
     // --- Conversión de unidades ---
     @Test fun `bytes a Mbps`() {
         // 12.5 MB en 1 s = 100 Mbps

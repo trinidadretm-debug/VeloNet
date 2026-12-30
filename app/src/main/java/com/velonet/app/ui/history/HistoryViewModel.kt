@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import javax.inject.Inject
 
 enum class NetworkFilter(val label: String) { ALL("Todas"), WIFI("WiFi"), MOBILE("Datos móviles") }
@@ -29,6 +33,21 @@ data class DateRange(val label: String, val start: Long?, val end: Long?) {
         val ALL = DateRange("Todo", null, null)
         fun lastDays(days: Int, now: Long = System.currentTimeMillis()) =
             DateRange("$days días", now - days * 86_400_000L, null)
+
+        /**
+         * Rango del selector de fechas, que devuelve la medianoche UTC de cada día elegido. Se convierte
+         * a días completos en la zona [zone] del teléfono (si no, el filtro queda corrido varias horas).
+         */
+        fun ofDays(startUtcMs: Long, endUtcMs: Long, zone: ZoneId = ZoneId.systemDefault()): DateRange {
+            val first = Instant.ofEpochMilli(startUtcMs).atZone(ZoneOffset.UTC).toLocalDate()
+            val last = Instant.ofEpochMilli(endUtcMs).atZone(ZoneOffset.UTC).toLocalDate()
+            fun label(d: LocalDate) = "${d.dayOfMonth}/${d.monthValue}"
+            return DateRange(
+                label = if (first == last) label(first) else "${label(first)} – ${label(last)}",
+                start = first.atStartOfDay(zone).toInstant().toEpochMilli(),
+                end = last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1,
+            )
+        }
     }
 }
 

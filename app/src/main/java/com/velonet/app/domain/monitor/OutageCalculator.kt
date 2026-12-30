@@ -6,7 +6,7 @@ import com.velonet.app.domain.model.TestStatus
 /** Periodo sin servicio deducido de pruebas automáticas consecutivas fallidas. */
 data class OutagePeriod(
     val start: Long,
-    /** Momento de la siguiente prueba exitosa; null si la caída continúa. */
+    /** Siguiente prueba exitosa (o último fallo, si se dejó de vigilar); null si la caída continúa. */
     val end: Long?,
 ) {
     fun durationMs(now: Long): Long = (end ?: now) - start
@@ -20,14 +20,29 @@ object OutageCalculator {
     /**
      * Agrupa pruebas "Sin conexión" consecutivas en periodos de caída.
      * Una caída empieza con la primera prueba fallida y termina con la siguiente exitosa.
+     * Si pasan más de [maxGapMs] sin pruebas, o el monitor está apagado ([monitoring] = false),
+     * no se sabe qué ocurrió después: la caída termina en el último fallo registrado.
      */
-    fun outages(results: List<SpeedTestResult>): List<OutagePeriod> {
+    fun outages(
+        results: List<SpeedTestResult>,
+        now: Long = System.currentTimeMillis(),
+        maxGapMs: Long = Long.MAX_VALUE,
+        monitoring: Boolean = true,
+    ): List<OutagePeriod> {
         val sorted = results.sortedBy { it.timestamp }
         val periods = mutableListOf<OutagePeriod>()
         var start: Long? = null
+        var lastFailure = 0L
         for (r in sorted) {
+            if (start != null && r.timestamp - lastFailure > maxGapMs) {
+                periods += OutagePeriod(start, lastFailure)
+                start = null
+            }
             when (r.status) {
-                TestStatus.NO_CONNECTION -> if (start == null) start = r.timestamp
+                TestStatus.NO_CONNECTION -> {
+                    if (start == null) start = r.timestamp
+                    lastFailure = r.timestamp
+                }
                 TestStatus.OK -> if (start != null) {
                     periods += OutagePeriod(start, r.timestamp)
                     start = null
@@ -35,9 +50,15 @@ object OutageCalculator {
                 TestStatus.ERROR -> Unit
             }
         }
-        if (start != null) periods += OutagePeriod(start, null)
+        if (start != null) {
+            val ongoing = monitoring && now - lastFailure <= maxGapMs
+            periods += OutagePeriod(start, if (ongoing) null else lastFailure)
+        }
         return periods.sortedByDescending { it.start }
     }
+
+    /** Hueco máximo entre pruebas para dar por continua una caída (Android puede retrasarlas horas). */
+    fun maxGapMs(intervalMinutes: Int): Long = maxOf(6 * 3_600_000L, 3L * intervalMinutes * 60_000L)
 
     /**
      * Estado de cada una de las últimas [hours] horas (índice 0 = la más antigua).

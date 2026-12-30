@@ -85,17 +85,17 @@ Con HTTP/2, varias peticiones al mismo host se multiplexan en **una** conexión 
 
 **La UI no afecta a la medición:** todo corre en `Dispatchers.IO`, los trabajadores no tocan la UI y esta solo recibe una muestra agregada cada 100 ms.
 
-**Consumo aproximado:** `velocidad / 8 × duración × 2 fases`. Ejemplo: 100 Mbps y 12 s ≈ 300 MB. El monitor automático usa un **modo ligero** (6 s, 4 conexiones, tope de 25 MB por fase ≈ 50 MB por prueba).
+**Consumo aproximado:** `velocidad / 8 × duración × 2 fases`. Ejemplo: 100 Mbps y 12 s ≈ 300 MB. El monitor automático usa un **modo ligero** (6 s, 4 conexiones, tope de 25 MB por fase ≈ 50 MB por prueba). Si el tope llega antes de los 1,5 s de calentamiento (enlaces de más de ~130 Mbps), se mide la segunda mitad de la fase; en enlaces muy rápidos el resultado es orientativo.
 
 ### Monitor y caídas
-`MonitorWorker` (WorkManager, Hilt) no exige red como restricción a propósito: si se ejecuta sin conexión, guarda un evento **"Sin conexión"**. Las fallas consecutivas se agrupan en periodos de caída que terminan con la siguiente prueba exitosa (`domain/monitor/OutageCalculator.kt`). Con "solo WiFi", si el teléfono está en datos móviles la ejecución simplemente se omite.
+`MonitorWorker` (WorkManager, Hilt) no exige red como restricción a propósito: si se ejecuta sin conexión, guarda un evento **"Sin conexión"**. Antes de registrarlo se confirma con dos servicios independientes (y se repite a los 10 s): si solo falló el servidor de medición, o si Android le bloqueó la red a la app, no cuenta como caída. Las fallas consecutivas se agrupan en periodos de caída que terminan con la siguiente prueba exitosa (`domain/monitor/OutageCalculator.kt`). Con "solo WiFi", si el teléfono está en datos móviles la ejecución simplemente se omite.
 
 ## 4. Servidores disponibles (Ajustes → Servidor de medición)
 
 | Servidor | Cómo mide | Notas |
 |---|---|---|
 | **Cloudflare** (predeterminado) | HTTP por bloques, varias conexiones TCP × 2 streams | Si Cloudflare limita los bloques grandes por hacer muchas pruebas seguidas (HTTP 429), la app sigue midiendo con bloques más pequeños y lo avisa |
-| **Google · M-Lab** | NDT7 por WebSocket (Measurement Lab, el servicio que usa la prueba de velocidad de Google) | Sigue su metodología: **1 conexión y 10 s**. En enlaces con mucha latencia o pérdida (p. ej. Starlink) la **subida** puede salir bastante más baja que con varias conexiones |
+| **Google · M-Lab** | NDT7 por WebSocket (Measurement Lab, el servicio que usa la prueba de velocidad de Google) | **Publica los resultados con tu IP**, por eso la app pide tu permiso antes de usarlo. Sigue su metodología: **1 conexión y 10 s**. En enlaces con mucha latencia o pérdida (p. ej. Starlink) la **subida** puede salir bastante más baja que con varias conexiones |
 | **LibreSpeed público** | HTTP por bloques contra la lista de librespeed.org | "Automático" hace 3 pings a cada servidor y elige el de menor latencia; también puedes elegir uno de la lista |
 | **LibreSpeed propio** | HTTP por bloques contra tu URL | Ver la sección siguiente |
 
@@ -120,7 +120,7 @@ La capa de servidor está detrás de la interfaz `SpeedTestServer` (`data/server
 docker run -d --name librespeed -p 8080:8080 -e MODE=standalone ghcr.io/librespeed/speedtest:latest
 ```
 
-1. Publícalo con **HTTPS** (detrás de Caddy, Nginx o un túnel de Cloudflare). Android bloquea HTTP sin cifrar por defecto; si quieres probar con `http://` en tu red local tendrías que añadir una `network_security_config` que lo permita para ese host.
+1. Publícalo con **HTTPS** (detrás de Caddy, Nginx o un túnel de Cloudflare). La app solo acepta URLs `https://`, porque Android bloquea HTTP sin cifrar.
 2. Comprueba en el navegador que `https://tu-dominio/backend/empty.php` responde (vacío, código 200).
 3. En la app: **Ajustes → Servidor → LibreSpeed** y escribe la URL raíz, p. ej. `https://speed.midominio.com`. Mientras la URL no sea válida se sigue usando Cloudflare.
 

@@ -166,6 +166,8 @@ data class AppSettings(
     val libreSpeedUrl: String = "",
     /** Servidor elegido de la lista pública de LibreSpeed (0 = automático, el de menor ping). */
     val libreSpeedPublicId: Int = 0,
+    /** El usuario aceptó que M-Lab publique sus resultados, incluida su IP. */
+    val mlabConsent: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val warnMobileData: Boolean = true,
     val monitorEnabled: Boolean = false,

@@ -146,9 +146,7 @@ fun HistoryScreen(onOpenDetail: (Long) -> Unit, viewModel: HistoryViewModel = hi
                     enabled = pickerState.selectedStartDateMillis != null,
                     onClick = {
                         val start = pickerState.selectedStartDateMillis!!
-                        // El selector devuelve medianoche UTC; el fin incluye todo ese día.
-                        val end = (pickerState.selectedEndDateMillis ?: start) + 86_399_999L
-                        viewModel.setRange(DateRange("${Fmt.shortDate(start)} – ${Fmt.shortDate(end)}", start, end))
+                        viewModel.setRange(DateRange.ofDays(start, pickerState.selectedEndDateMillis ?: start))
                         showRangePicker = false
                     },
                 ) { Text("Aplicar") }

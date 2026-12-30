@@ -19,6 +19,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.velonet.app.MainActivity
 import com.velonet.app.R
 import com.velonet.app.data.measurement.ResultFactory
@@ -60,16 +61,29 @@ class MonitorWorker @AssistedInject constructor(
     private val historyRepository: HistoryRepository,
     private val networkInfoRepository: NetworkInfoRepository,
     private val notifier: AlertNotifier,
+    private val probe: InternetProbe,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val settings = settingsRepository.settings.first()
-        if (!settings.monitorEnabled) return Result.success()
+        // "Probar ahora" funciona aunque el monitoreo periódico esté apagado.
+        val forced = inputData.getBoolean(KEY_FORCED, false)
+        if (!settings.monitorEnabled && !forced) return Result.success()
 
-        val network = networkInfoRepository.current()
+        // Android le quitó la red a la app (reposo, ahorro de batería o de datos): no es una caída.
+        if (networkInfoRepository.isBlockedBySystem()) return Result.success()
+
+        var network = networkInfoRepository.current()
         if (network.type == ConnectionType.NONE) {
-            historyRepository.save(ResultFactory.outage(network, SpeedTestError.NO_INTERNET.message))
-            return Result.success()
+            // Puede ser un cambio de red momentáneo: se confirma antes de registrar la caída.
+            val online = probe.hasInternet()
+            network = networkInfoRepository.current()
+            if (!online || network.type == ConnectionType.NONE) {
+                if (!online && !networkInfoRepository.isBlockedBySystem()) {
+                    historyRepository.save(ResultFactory.outage(network, SpeedTestError.NO_INTERNET.message))
+                }
+                return Result.success()
+            }
         }
         // "Solo en WiFi": con datos móviles no se gasta nada, simplemente se omite.
         if (settings.monitorWifiOnly && network.type == ConnectionType.MOBILE) return Result.success()
@@ -86,11 +100,20 @@ class MonitorWorker @AssistedInject constructor(
             }
             Result.success()
         } catch (e: SpeedTestException) {
-            if (e.error == SpeedTestError.NO_INTERNET || e.error == SpeedTestError.TIMEOUT) {
-                historyRepository.save(ResultFactory.outage(networkInfoRepository.current(), e.error.message))
+            // Que falle el servidor de medición no significa que no haya internet: se comprueba aparte.
+            val online = e.error == SpeedTestError.RATE_LIMITED || probe.hasInternet()
+            val now = networkInfoRepository.current()
+            if (online) {
+                historyRepository.save(ResultFactory.serverError(now, e.error.message))
+            } else if (!networkInfoRepository.isBlockedBySystem()) {
+                historyRepository.save(ResultFactory.outage(now, SpeedTestError.NO_INTERNET.message))
             }
             Result.success()
         }
+    }
+
+    companion object {
+        const val KEY_FORCED = "forced"
     }
 }
 
@@ -120,12 +143,19 @@ class MonitorScheduler @Inject constructor(
     /** Lanza una prueba automática ahora mismo (útil para comprobar el monitor). */
     fun runNow() {
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "$WORK_NAME-now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<MonitorWorker>().build(),
+            NOW_WORK_NAME, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<MonitorWorker>().setInputData(workDataOf(MonitorWorker.KEY_FORCED to true)).build(),
         )
     }
 
+    /** true mientras la prueba de [runNow] está pendiente o en curso. */
+    fun runningNow(): Flow<Boolean> = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWorkFlow(NOW_WORK_NAME)
+        .map { infos -> infos.any { !it.state.isFinished } }
+
     companion object {
         const val WORK_NAME = "velonet_monitor"
+        private const val NOW_WORK_NAME = "$WORK_NAME-now"
     }
 }
 

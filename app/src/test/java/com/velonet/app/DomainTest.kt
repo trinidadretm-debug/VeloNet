@@ -44,6 +44,20 @@ class OutageCalculatorTest {
         assertNull(p.end)
         assertEquals(3 * h, p.durationMs(now = 8 * h))
     }
+    @Test fun `con el monitor apagado la caída acaba en el último fallo`() {
+        val p = OutageCalculator.outages(listOf(ok(0), off(1 * h), off(2 * h)), now = 3 * h, monitoring = false).single()
+        assertEquals(2 * h, p.end)
+    }
+    @Test fun `un hueco largo sin pruebas no alarga la caída`() {
+        val p = OutageCalculator.outages(listOf(off(1 * h), off(2 * h), ok(50 * h)), now = 51 * h, maxGapMs = 6 * h).single()
+        assertEquals(2 * h, p.end)
+        assertEquals(2 * h, OutageCalculator.outages(listOf(off(2 * h)), now = 20 * h, maxGapMs = 6 * h).single().end)
+        assertNull(OutageCalculator.outages(listOf(off(2 * h)), now = 5 * h, maxGapMs = 6 * h).single().end)
+    }
+    @Test fun `un error del servidor no es una caída`() {
+        val error = SpeedTestResult(timestamp = h, status = TestStatus.ERROR, isAutomatic = true)
+        assertTrue(OutageCalculator.outages(listOf(ok(0), error)).isEmpty())
+    }
     @Test fun `línea de tiempo prioriza sin conexión sobre lenta`() {
         val now = 24 * h
         val cells = OutageCalculator.hourlyTimeline(
@@ -57,6 +71,17 @@ class OutageCalculatorTest {
     }
     @Test fun `porcentaje en línea`() =
         assertEquals(75.0, OutageCalculator.uptimePercent(listOf(ok(0), ok(1), ok(2), off(3)))!!, 1e-9)
+}
+
+class DateRangeTest {
+    @Test fun `los días elegidos son días locales completos`() {
+        val zone = java.time.ZoneId.of("America/Santo_Domingo")
+        val utcMidnight = java.time.Instant.parse("2026-12-05T00:00:00Z").toEpochMilli()
+        val r = com.velonet.app.ui.history.DateRange.ofDays(utcMidnight, utcMidnight, zone)
+        assertEquals("5/12", r.label)
+        assertEquals(java.time.Instant.parse("2026-12-05T04:00:00Z").toEpochMilli(), r.start)
+        assertEquals(java.time.Instant.parse("2026-12-06T04:00:00Z").toEpochMilli() - 1, r.end)
+    }
 }
 
 class SampleCodecTest {
@@ -104,6 +129,21 @@ class ServersTest {
         assertEquals(8192, ndt.nextMessageSize(8192, 8192))            // aún no se envió 16×
         assertEquals(16384, ndt.nextMessageSize(8192, 8192L * 16))      // duplica
         assertEquals(1 shl 24, ndt.nextMessageSize(1 shl 24, Long.MAX_VALUE)) // tope 16 MiB
+    }
+
+    @Test fun `solo se aceptan URLs https`() {
+        val valid = com.velonet.app.data.server.LibreSpeedServer::isValidUrl
+        assertTrue(valid("https://speed.example.com"))
+        assertTrue(!valid("http://speed.example.com"))
+        assertTrue(!valid("https://"))
+        assertTrue(!valid(""))
+    }
+
+    @Test fun `M-Lab no se usa sin consentimiento`() {
+        val provider = com.velonet.app.data.server.ServerProvider(com.velonet.app.data.server.ServerCatalog(okhttp3.OkHttpClient()))
+        val settings = com.velonet.app.domain.model.AppSettings(serverType = com.velonet.app.domain.model.ServerType.MLAB)
+        assertEquals("Cloudflare", provider.serverFor(settings).name)
+        assertEquals("Google · M-Lab", provider.serverFor(settings.copy(mlabConsent = true)).name)
     }
 
     @Test fun `lista pública de LibreSpeed`() {

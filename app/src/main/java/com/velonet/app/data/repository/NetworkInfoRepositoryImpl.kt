@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.velonet.app.domain.model.ConnectionType
@@ -65,6 +66,19 @@ class NetworkInfoRepositoryImpl @Inject constructor(
                     isMetered = true,
                 )
             else -> NetworkInfo(ConnectionType.OTHER, isMetered = metered)
+        }
+    }
+
+    @Suppress("DEPRECATION") // allNetworks: basta con una consulta puntual
+    override fun isBlockedBySystem(): Boolean {
+        if (context.getSystemService(PowerManager::class.java)?.isDeviceIdleMode == true) return true
+        // activeNetwork es null si no hay red O si está bloqueada para esta app: se distingue
+        // mirando si el sistema tiene alguna red con internet comprobado.
+        return connectivity.activeNetwork == null && connectivity.allNetworks.any { n ->
+            connectivity.getNetworkCapabilities(n)?.let {
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            } == true
         }
     }
 

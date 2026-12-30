@@ -15,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,6 +109,10 @@ class SettingsViewModel @Inject constructor(
     fun setDuration(s: Int) = viewModelScope.launch { repo.setDuration(s) }
     fun setConnections(n: Int) = viewModelScope.launch { repo.setConnections(n) }
     fun setServer(t: ServerType) = viewModelScope.launch { repo.setServerType(t) }
+    fun acceptMlab() = viewModelScope.launch {
+        repo.setMlabConsent(true)
+        repo.setServerType(ServerType.MLAB)
+    }
     fun setLibreUrl(url: String) = viewModelScope.launch { repo.setLibreSpeedUrl(url) }
     fun setTheme(m: ThemeMode) = viewModelScope.launch { repo.setThemeMode(m) }
     fun setWarnMobile(v: Boolean) = viewModelScope.launch { repo.setWarnMobileData(v) }
@@ -117,6 +122,7 @@ class SettingsViewModel @Inject constructor(
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
     val c = Velo.colors
+    var askMlabConsent by remember { mutableStateOf(false) }
     var phoneGranted by remember { mutableStateOf(viewModel.hasPhonePermission()) }
     var locationGranted by remember { mutableStateOf(viewModel.hasLocationPermission()) }
     val phoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { phoneGranted = it }
@@ -183,7 +189,9 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         SectionLabel("Servidor de medición")
         VeloCard(Modifier.fillMaxWidth(), padding = 6.dp) {
             ServerType.entries.forEach { type ->
-                ServerOption(type, selected = s.serverType == type, onClick = { viewModel.setServer(type) })
+                ServerOption(type, selected = s.serverType == type, onClick = {
+                    if (type == ServerType.MLAB && !s.mlabConsent) askMlabConsent = true else viewModel.setServer(type)
+                })
             }
         }
         when (s.serverType) {
@@ -224,17 +232,23 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             }
             ServerType.LIBRESPEED -> VeloCard(Modifier.fillMaxWidth()) {
                 var url by remember { mutableStateOf(s.libreSpeedUrl) }
-                LaunchedEffect(s.libreSpeedUrl) { if (url.isEmpty()) url = s.libreSpeedUrl }
+                var edited by remember { mutableStateOf(false) }
+                LaunchedEffect(s.libreSpeedUrl) { if (!edited) url = s.libreSpeedUrl }
                 val valid = LibreSpeedServer.isValidUrl(url)
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it; if (LibreSpeedServer.isValidUrl(it)) viewModel.setLibreUrl(it) },
+                    onValueChange = {
+                        url = it
+                        edited = true
+                        // Si deja de ser válida se borra la guardada: así se usa Cloudflare, como dice el aviso.
+                        viewModel.setLibreUrl(if (LibreSpeedServer.isValidUrl(it)) it else "")
+                    },
                     label = { Text("URL de tu servidor LibreSpeed") },
                     placeholder = { Text("https://speed.midominio.com") },
                     singleLine = true,
                     isError = url.isNotBlank() && !valid,
                     supportingText = {
-                        Text(if (url.isNotBlank() && !valid) "URL no válida: debe empezar por https:// o http://" else "Se usarán /backend/garbage.php, empty.php y getIP.php")
+                        Text(if (url.isNotBlank() && !valid) "URL no válida: debe empezar por https:// (Android bloquea http://)" else "Se usarán /backend/garbage.php, empty.php y getIP.php")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.cyan, unfocusedBorderColor = c.border),
@@ -242,11 +256,18 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
                 if (!valid) Text("Mientras no haya una URL válida se usa Cloudflare.", style = VeloType.caption, color = c.yellow)
             }
-            ServerType.MLAB -> Text(
-                "Measurement Lab es el servicio abierto detrás de la prueba de velocidad de Google. Sigue su metodología: " +
-                    "una sola conexión y 10 s por fase, así que puede marcar menos que Cloudflare en conexiones muy rápidas o lejanas.",
-                style = VeloType.caption, color = c.textMuted,
-            )
+            ServerType.MLAB -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!s.mlabConsent) {
+                  Text("Falta tu permiso para usar M-Lab. Mientras tanto se usa Cloudflare.", style = VeloType.caption, color = c.yellow)
+                  TextButton(onClick = { askMlabConsent = true }) { Text("Revisar y aceptar", color = c.cyan) }
+                }
+                Text(
+                  "Measurement Lab es el servicio abierto detrás de la prueba de velocidad de Google. Sigue su metodología: " +
+                      "una sola conexión y 10 s por fase, así que puede marcar menos que Cloudflare en conexiones muy rápidas o lejanas. " +
+                      "M-Lab publica los resultados, incluida tu IP pública.",
+                  style = VeloType.caption, color = c.textMuted,
+                )
+            }
             ServerType.CLOUDFLARE -> Unit
         }
 
@@ -269,6 +290,37 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 
         Text("VeloNet 1.0 · Mediciones con speed.cloudflare.com", style = VeloType.caption, color = c.textMuted, modifier = Modifier.padding(top = 8.dp))
     }
+
+    if (askMlabConsent) {
+        MlabConsentDialog(
+            onAccept = { viewModel.acceptMlab(); askMlabConsent = false },
+            onDismiss = { askMlabConsent = false },
+        )
+    }
+}
+
+/** M-Lab pide consentimiento informado antes de medir, porque publica los resultados con la IP. */
+@Composable
+private fun MlabConsentDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val c = Velo.colors
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tus resultados serán públicos") },
+        text = {
+            Column {
+                Text(
+                    "Measurement Lab guarda y publica los resultados de cada prueba para investigación, incluidos tu " +
+                        "dirección IP pública, la fecha y la hora. También los de las pruebas del monitor automático.",
+                )
+                TextButton(onClick = { runCatching { uriHandler.openUri("https://www.measurementlab.net/privacy/") } }) {
+                    Text("Leer la política de privacidad", color = c.cyan)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onAccept) { Text("Acepto") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable

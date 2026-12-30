@@ -30,6 +30,7 @@ interface SettingsRepository {
     suspend fun setServerType(type: ServerType)
     suspend fun setLibreSpeedUrl(url: String)
     suspend fun setLibreSpeedPublicId(id: Int)
+    suspend fun setMlabConsent(accepted: Boolean)
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setWarnMobileData(warn: Boolean)
     suspend fun setMonitorEnabled(enabled: Boolean)
@@ -43,6 +44,9 @@ interface NetworkInfoRepository {
     /** Cambios de red en vivo (WiFi ↔ datos, sin conexión…). */
     val networkInfo: Flow<NetworkInfo>
     fun current(): NetworkInfo
+
+    /** true si hay red pero Android se la bloquea a la app (reposo, ahorro de batería o de datos). */
+    fun isBlockedBySystem(): Boolean
     fun hasLocationPermission(): Boolean
     fun hasPhoneStatePermission(): Boolean
 }

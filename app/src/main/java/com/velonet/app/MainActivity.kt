@@ -1,9 +1,12 @@
 package com.velonet.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -12,6 +15,7 @@ import com.velonet.app.domain.model.AppSettings
 import com.velonet.app.domain.repository.SettingsRepository
 import com.velonet.app.ui.navigation.VeloNetNavHost
 import com.velonet.app.ui.theme.VeloNetTheme
+import com.velonet.app.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -37,9 +41,23 @@ class MainActivity : ComponentActivity() {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(
                 initialValue = initialSettings ?: AppSettings(),
             )
+            // Los iconos de las barras del sistema siguen el tema de la APP, no el del teléfono.
+            val dark = settings.themeMode.isDark()
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(NAV_SCRIM_LIGHT, NAV_SCRIM_DARK) { dark },
+                )
+            }
             VeloNetTheme(mode = settings.themeMode) {
                 VeloNetNavHost()
             }
         }
+    }
+
+    private companion object {
+        // Los mismos velos que usa enableEdgeToEdge() por defecto (navegación con 3 botones).
+        val NAV_SCRIM_LIGHT = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val NAV_SCRIM_DARK = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }

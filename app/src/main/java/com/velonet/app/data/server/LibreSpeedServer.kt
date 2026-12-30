@@ -69,10 +69,9 @@ class LibreSpeedServer(
     }
 
     companion object {
-        /** Valida que la URL configurada sea http(s) y parseable. */
+        /** Valida que la URL sea HTTPS y parseable: Android bloquea el tráfico sin cifrar de la app. */
         fun isValidUrl(url: String): Boolean =
-            runCatching { url.trim().toHttpUrl() }.isSuccess &&
-                (url.trim().startsWith("https://") || url.trim().startsWith("http://"))
+            runCatching { url.trim().toHttpUrl().isHttps }.getOrDefault(false)
 
         fun custom(url: String) = LibreSpeedServer("LibreSpeed propio", url)
     }
